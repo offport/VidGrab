@@ -238,18 +238,9 @@ select#sort:focus { outline: 0; border-color: var(--red); }
 #actname { height: 2.75rem; width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-s); padding: 0 0.75rem; color: var(--text); font-size: 1rem; outline: 0; }
 #actname:focus { border-color: var(--red); }
 
-/* ---- notes (the desktop's Notes dialog) ---- */
-.notes, .lib { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: rgba(8,7,6,.66); display: flex; align-items: center; justify-content: center; }
-.notesin { width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--bg); padding: calc(0.75rem + var(--sat)) calc(1rem + var(--sar)) calc(0.75rem + var(--sab)) calc(1rem + var(--sal)); }
-@media (min-width: 700px) { .notesin { width: 40rem; height: 32.5rem; background: var(--panel2); border: 1px solid var(--border); border-radius: var(--r-l); padding: 1.25rem 1.5rem; } }
-.noteshead { display: flex; align-items: center; justify-content: space-between; }
-.noteshead .word, .libhead .word { margin: 0; font-size: 1.75rem; font-weight: 400; }
-.notes .hint { margin: 0.25rem 0 0.625rem; text-align: left; }
-#notestext { flex: 1; min-height: 10rem; resize: none; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-s); padding: 0.75rem; color: var(--text); font: 0.8125rem/1.55 "Cascadia Mono", Consolas, ui-monospace, monospace; outline: 0; }
-#notestext:focus { border-color: var(--red); }
-#notestext:disabled { color: var(--text3); }
-.notesbar { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.625rem; flex-wrap: wrap; }
-.notesstatus { color: var(--text3); font-size: 0.75rem; }
+/* ---- full-screen sheets ---- */
+.lib { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 22; background: rgba(8,7,6,.66); display: flex; align-items: center; justify-content: center; }
+.libhead .word { margin: 0; font-size: 1.75rem; font-weight: 400; }
 
 /* ---- where the videos are (the desktop's folder button, for a phone) ---- */
 .lib { z-index: 23; }
@@ -401,7 +392,7 @@ html.tv .mode:focus, html.tv .brow:focus, html.tv .actrow:focus { outline: 0.187
 html.tv input:focus, html.tv textarea:focus, html.tv .search:focus-within { box-shadow: 0 0 0 0.125rem var(--red); }
 html.tv .search input:focus { box-shadow: none; }
 .canvaswrap canvas:focus { outline: 0; }   /* on a TV the wall frames the moment in the middle itself */
-html.tv .sheetin, html.tv .pickerin, html.tv .libin, html.tv .notesin { max-height: 88vh; }
+html.tv .sheetin, html.tv .pickerin, html.tv .libin { max-height: 88vh; }
 html.tv .tvlegend { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: 1.25rem 2rem 0.75rem; text-align: center; color: var(--text2); font-size: 0.75rem; background: linear-gradient(0deg, rgba(20,20,20,.95) 40%, rgba(20,20,20,0)); pointer-events: none; }
 html.tv body.canvas .tvlegend { display: none; }
 

@@ -221,11 +221,6 @@ what it can play; the point is that the interface offers no such thing.)
 - **Trick-play strips.** `/api/strip/<id>` builds (once, two at a time, into the session temp folder) the same sprite
   sheet the desktop's hover preview uses, with the plan from `core/strips.py` (one frame per >= 2 s, at most 120,
   384x216 cells, 10 columns), and answers its geometry; `/strip/<id>` serves the sheet.
-- **Notes.** `/api/notes` reads and `POST /api/notes` saves `<output folder>/notes.txt`, the file the desktop's Notes
-  button edits (`serve/notes.py`: atomic write, 1 MB cap). A save carries the modification time it was based on; when
-  the file changed meanwhile (the desktop saved) the server answers 409 with the current text and the page offers to
-  load it or overwrite knowingly. Closing the panel saves, like the desktop dialog; leaving the page with unsaved
-  text sends a best-effort save (`sendBeacon`).
 - **Catalog.** Every queue row, in queue order, with the facts above; the GUI pushes a fresh snapshot once a second
   while serving (plus the thumbnails it fetched for rows that have no file yet, memory only), so progress, new
   downloads, stars and deletes reach the phone, which polls every 2 s while something is downloading or queued and
@@ -364,8 +359,8 @@ src/vidgrab/ladder   engine (steps 1-3 + wiring), classify (blockers), queue (th
 src/vidgrab/sniff    step 4: fetch, walls, candidates, embeds, adfilter, rank, manifest, download, probe
 src/vidgrab/sites    reddit (public post JSON, no account)
 src/vidgrab/report   report.csv + failed.txt
-src/vidgrab/serve    the phone/browser server: server (routes, sign-in, Range streaming, notes, the network modes),
-                     catalog (every row, the grid's facts), posters (sidecar / frame / strip), notes, library (the
+src/vidgrab/serve    the phone/browser server: server (routes, sign-in, Range streaming, the network modes),
+                     catalog (every row, the grid's facts), posters (sidecar / frame / strip), library (the
                      phone's "Where are the videos?" sheet: folder browsing, the bridge the GUI implements in
                      ui/remote.py), tls, selfsigned (VidGrab's own certificate, made without any library);
                      core/auth.py holds the password hash + sessions, core/dpapi.py protects serve.bin and the key;

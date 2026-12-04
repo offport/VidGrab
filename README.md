@@ -10,6 +10,20 @@ Hand it a messy list and it quietly does the boring part: unwrapping redirect li
 few download methods per link, and telling you in plain English when one genuinely can't be fetched. One blocked
 video never stops the rest.
 
+## See it
+
+**During a run** — overall progress up top and every link with a live status.
+
+![VidGrab during a run](docs/screens/during.png)
+
+**When it's done** — each video shows its real size and resolution, each failure its reason.
+
+![VidGrab after a run](docs/screens/after.png)
+
+**Grid view** — the same queue as poster cards.
+
+![VidGrab's grid view](docs/screens/grid.png)
+
 ## What you get
 
 - 🎯 **Paste anything** — Add, Import a `.txt`, Paste, or drag links onto the window. It keeps the URLs and ignores the junk.
@@ -50,8 +64,12 @@ Right-click any row for Retry, Rename, Quality, Favorite ★, Play, Open folder,
 
 Double-click a finished video (or press its ▶) to open VidGrab's player — a clean, dark, full-screen-capable window.
 
+![VidGrab's built-in video player](docs/screens/player.png)
+
 **Trick-play scrubbing** — hover or drag along the seek bar and a thumbnail of that exact moment pops up with its
 timecode, so you can find the part you want before you jump to it.
+
+![Trick-play thumbnail preview on the seek bar](docs/screens/player_scrub.png)
 
 Everything it does:
 
@@ -86,8 +104,7 @@ search, sort and filters (status, favorites, quality, length, date).
 
 The **CANVAS** toggle shows the same infinite, draggable, pinch-zoomable wall of frames as the desktop (once you have
 generated Canvas frames from the gear menu); tap a frame to play the video from that moment. Tap a finished video to
-play it in a player that goes full screen properly on iPhone and Android. The **Notes** button opens the same
-`notes.txt` the desktop edits, so you can jot links on the phone and grab them at the PC.
+play it in a player that goes full screen properly on iPhone and Android.
 
 The page has no download button and never shows a video's file path. It is not read-only: each video has a **more**
 button (on a PC also a right click; on a TV, hold OK) to add it to your favorites, rename it or delete it. The PC
@@ -197,6 +214,8 @@ when you quit. There is no switch for it. The serve set-up is the only thing kep
 name and password, so set those up in the Serve window first. Nothing stops while it is locked: downloads run and
 phones keep watching. It is a screen lock for someone walking past, not encryption.
 
+![VidGrab's lock screen](docs/screens/lock.png)
+
 It never bypasses CAPTCHAs, bot checks or DRM. When a site genuinely blocks a download, VidGrab reports it and moves on.
 
 ## Want the details?
@@ -208,4 +227,5 @@ folder" CLI, every setting, the privacy guarantees and their honest limits, and 
 ---
 
 Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/). Fonts: Bebas Neue and Inter
-(SIL Open Font License).
+(SIL Open Font License). Screenshots use [Big Buck Bunny](https://peach.blender.org/), [Sintel](https://durian.blender.org/)
+and [Tears of Steel](https://mango.blender.org/) (© Blender Foundation, CC-BY 3.0).

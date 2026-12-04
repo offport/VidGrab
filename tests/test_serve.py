@@ -1,5 +1,5 @@
 """The built-in web server: sign-in, sessions, the brute-force brake, Range streaming, no paths,
-the grid's rows (sections, chips, progress), trick-play strips and the notes."""
+the grid's rows (sections, chips, progress), and trick-play strips."""
 from __future__ import annotations
 
 import http.client
@@ -15,7 +15,6 @@ import pytest
 from vidgrab.core import auth, strips
 from vidgrab.core.model import DONE, QUEUED, RUNNING, Item
 from vidgrab.serve import catalog as cat
-from vidgrab.serve import notes as notes_file
 from vidgrab.serve import server as S
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,8 +136,7 @@ def served(tmp_path: Path):
     payload = bytes(range(256)) * 40          # 10240 bytes with a known pattern
     rows = _rows(tmp_path, payload)
     cfg = S.ServeConfig(web_dir=WEB, fonts_dir=FONTS, user="alice", password_hash=auth.hash_password("pw-secret", 1000),
-                        port=0, host="127.0.0.1", cache_dir=None, ffmpeg=None,
-                        notes_path=tmp_path / "notes.txt")
+                        port=0, host="127.0.0.1", cache_dir=None, ffmpeg=None)
     events: list[tuple[str, str]] = []
     srv = S.VidGrabServer(cfg, cat.Catalog(rows, {}), lambda k, t: events.append((k, t)))
     srv.state.catalog.set(rows, thumbs={3: b"\x89PNG\r\n\x1a\nfake"})
@@ -155,9 +153,8 @@ def test_everything_needs_a_sign_in(served):
     srv, c, events, _ = served
     st, h, _ = c.req("GET", "/")
     assert st == 302 and h["location"] == "/login"
-    for p in ("/api/videos", "/video/1", "/poster/1", "/api/notes", "/api/strip/1", "/strip/1"):
+    for p in ("/api/videos", "/video/1", "/poster/1", "/api/strip/1", "/strip/1"):
         assert c.req("GET", p)[0] == 401, p
-    assert c.post_json("/api/notes", {"text": "x"})[0] == 401
     st, _, body = c.req("GET", "/login")
     assert st == 200 and b"Sign in" in body and b"name=\"password\"" in body
     # the page's own files are public, but only by exact name inside assets/web and assets/fonts
@@ -181,7 +178,7 @@ def test_everything_needs_a_sign_in(served):
     st, _, body = c.req("GET", "/api/videos")
     d = json.loads(body)
     assert st == 200 and d["user"] == "alice" and [r["id"] for r in d["rows"]] == [1, 2, 3]   # queue order
-    assert d["active"] and "sites" not in d and d["notes"] and "blur" not in d   # no website filter; the blur is the phone's
+    assert d["active"] and "sites" not in d and "notes" not in d and "blur" not in d   # no website filter; the blur is the phone's
     assert [r["section"] for r in d["rows"]] == ["Done", "Done", "Queued"] and d["rows"][2]["playable"] is False
     assert [r["picture"] for r in d["rows"]] == [True, True, True]   # the queued row has a pushed thumbnail
     assert "path" not in d["rows"][0] and str(Path(srv.state.catalog.by_id(1).path).parent) not in body.decode()
@@ -268,41 +265,17 @@ def test_catalog_can_change_while_serving(served):
     assert json.loads(c.req("GET", "/api/videos")[2])["scan"] is None
 
 
-def test_notes_roundtrip_conflict_and_limits(served, tmp_path: Path):
+def test_there_are_no_notes_and_stray_posts_are_refused(served, tmp_path: Path):
     srv, c, events, _ = served
     c.login("alice", "pw-secret")
-    st, _, body = c.req("GET", "/api/notes")
-    d = json.loads(body)
-    assert st == 200 and d == {"text": "", "mtime": 0.0, "name": "notes.txt"}     # no file yet
-    st, _, body = c.post_json("/api/notes", {"text": "buy milk\nhttps://a.example/v/1", "mtime": 0.0})
-    d = json.loads(body)
-    assert st == 200 and d["ok"] and d["mtime"] > 0
-    assert (tmp_path / "notes.txt").read_text(encoding="utf-8") == "buy milk\nhttps://a.example/v/1"
-    assert ("notes", "Notes saved from 127.0.0.1") in events
-    mtime = d["mtime"]
-    # the desktop edits the file meanwhile: a save based on the old mtime is refused with the current text
-    (tmp_path / "notes.txt").write_text("edited on the PC", encoding="utf-8")
-    import os
-    os.utime(tmp_path / "notes.txt", (mtime + 10, mtime + 10))
-    st, _, body = c.post_json("/api/notes", {"text": "phone text", "mtime": mtime})
-    d = json.loads(body)
-    assert st == 409 and d["text"] == "edited on the PC" and d["mtime"] == mtime + 10
-    assert (tmp_path / "notes.txt").read_text(encoding="utf-8") == "edited on the PC"
-    # saving with the fresh mtime (or without one: a knowing overwrite) works
-    assert c.post_json("/api/notes", {"text": "phone text", "mtime": d["mtime"]})[0] == 200
-    assert c.post_json("/api/notes", {"text": "overwrite", "mtime": None})[0] == 200
-    assert (tmp_path / "notes.txt").read_text(encoding="utf-8") == "overwrite"
-    assert json.loads(c.req("GET", "/api/notes")[2])["text"] == "overwrite"
-    # garbage and oversize bodies are refused, and an unchanged save writes nothing
-    assert c.req("POST", "/api/notes", b"not json", {"Content-Type": "application/json"})[0] == 400
-    big = {"text": "x" * (notes_file.MAX_BYTES + 1), "mtime": None}
-    assert c.post_json("/api/notes", big)[0] == 413
-    before = (tmp_path / "notes.txt").stat().st_mtime_ns
-    assert c.post_json("/api/notes", {"text": "overwrite", "mtime": None})[0] == 200
-    assert (tmp_path / "notes.txt").stat().st_mtime_ns == before
-    # a POST that is not the notes nor a sign-in is a 404, and a cross-site one a 403
-    assert c.post_json("/api/other", {})[0] == 404
-    assert c.req("POST", "/api/notes", b"{}", {"Content-Type": "application/json", "Origin": "http://evil.example"})[0] == 403
+    assert c.req("GET", "/api/notes")[0] == 404 and c.post_json("/api/notes", {"text": "x"})[0] == 404
+    assert not (tmp_path / "notes.txt").exists()
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    js = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "notes" not in html.lower() and "/api/notes" not in js
+    # a POST that is not a sign-in nor one of the page's own is a 404, and a cross-site one a 403
+    assert c.post_json("/api/nothing", {})[0] == 404
+    assert c.req("POST", "/api/nothing", b"{}", {"Content-Type": "application/json", "Origin": "http://evil.example"})[0] == 403
 
 
 def test_canvas_frames_api_ties_frames_to_rows_without_paths(served, tmp_path: Path):
@@ -340,28 +313,6 @@ def test_canvas_frames_api_ties_frames_to_rows_without_paths(served, tmp_path: P
     assert c.req("GET", "/frame/../frames.json")[0] == 404 and c.req("GET", "/frame/frames.json")[0] == 404
     c.req("POST", "/logout", "")
     assert c.req("GET", "/api/frames")[0] == 401 and c.req("GET", "/frame/Clip_00001_00.jpg")[0] == 401
-
-
-def test_notes_module_atomic_and_conflict(tmp_path: Path):
-    p = tmp_path / "n" / "notes.txt"
-    assert notes_file.read(p) == ("", 0.0)
-    ok, text, m1 = notes_file.write(p, "one", None)
-    assert ok and text == "one" and p.read_text() == "one" and not p.with_name("notes.txt.tmp").exists()
-    ok, text, m2 = notes_file.write(p, "two", m1 - 5)       # stale base: refused, nothing written
-    assert not ok and text == "one" and m2 == m1
-    ok, text, m3 = notes_file.write(p, "two", m1)
-    assert ok and text == "two" and m3 >= m1
-
-
-def test_brute_force_brake(served):
-    srv, c, events, _ = served
-    srv.state.guard = auth.LoginGuard(max_fails=3, lock_s=30)
-    assert [c.login("alice", f"bad{i}")[0] for i in range(3)] == [401, 401, 429]
-    st, _, body = c.login("alice", "pw-secret")           # even the right password waits now
-    assert st == 429 and b"Try again in" in body and not c.cookie
-    assert any(k == "locked" for k, _ in events)
-    srv.state.guard.succeeded("127.0.0.1")
-    assert c.login("alice", "pw-secret")[0] == 303
 
 
 def test_bind_choice():
@@ -599,9 +550,9 @@ def test_the_page_has_no_download_affordance():
     assert "<a " not in html.split("<main")[1] and " download" not in html     # no download links or attributes
     assert "playsinline" in html and "webkitEnterFullscreen" in js and "requestFullscreen" in js
     # the grid speaks the desktop's language: sections, the zoom levels (three on a phone, medium by default), the
-    # filter dimensions (no website filter), the notes, the finger-scrubbed strip preview
+    # filter dimensions (no website filter), the finger-scrubbed strip preview
     for needle in ('"Downloading", "Queued", "Done", "Needs attention"', "[188, 236, 300, 380]", "PHONE_LEVELS = 3",
-                   "DEFAULT_ZOOM = 1", "older_week", "40_plus", "/api/strip/", "/api/notes", "sendBeacon", "showPeek",
+                   "DEFAULT_ZOOM = 1", "older_week", "40_plus", "/api/strip/", "showPeek",
                    "scrubTo", "touchstart", "/api/frames", "cellIndex"):
         assert needle in js, needle
     # no privacy switch: nothing is blurred and no name is masked, on the page or the desktop

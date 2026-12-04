@@ -1,12 +1,11 @@
 """The built-in web server: the queue as a phone-friendly grid (the desktop's Grid view), every Done video streamed
-with Range requests, the notes editable, only for a signed-in browser. There is no download route or button, and no
+with Range requests, only for a signed-in browser. There is no download route or button, and no
 video's file path ever leaves the PC. A signed-in browser can star, rename and delete a video (serve/edits.py). The one place a path is shown is the "Where are the videos?"
 sheet (serve/library.py): a signed-in phone can pick the output folder on the PC, when
 the app hands the server a LibraryBridge (the GUI does; the terminal runner does not, and then the sheet is off).
 
 Threads: one ThreadingHTTPServer on a background thread; handlers are short and read a thread-safe Catalog.
-Disk: nothing is written except extracted poster frames and strips into the session temp folder (wiped on exit),
-and notes.txt in the output folder when the phone saves the notes (the same file the desktop's Notes edits).
+Disk: nothing is written except extracted poster frames and strips into the session temp folder (wiped on exit).
 
 Routes:
   GET  /                   the app (signed in) or a redirect to /login
@@ -15,10 +14,8 @@ Routes:
   GET  /api/videos         JSON: every queue row (section, chip, progress, length, size, date...), queue order
   GET  /api/me             JSON: who is signed in, how many browsers are
   GET  /api/strip/<id>     JSON: the trick-play strip's plan (built on first ask), for the card's hover preview
-  GET  /api/notes          JSON: notes.txt and its modification time
   GET  /api/frames         JSON: the Canvas's frames.json (frames tied to rows by id, no paths) + extraction progress
   GET  /frame/<name>       one Canvas frame picture from <library>/.vidgrab-frames/
-  POST /api/notes          JSON {text, mtime}: save notes.txt unless it changed meanwhile (409 with the current text)
   GET  /poster/<id>        the card picture (sidecar, extracted frame, or the thumbnail the desktop fetched)
   GET  /strip/<id>         the trick-play sprite sheet
   GET  /video/<id>         the video, with Range support (206) so a phone can seek and play smoothly
@@ -57,7 +54,6 @@ from ..core import auth
 from . import edits
 from . import frames as frames_file
 from . import library as library_sheet
-from . import notes as notes_file
 from .catalog import Catalog
 from .posters import IMAGE_MIME, image_mime, poster_for, strip_for
 from .tls import make_context
@@ -85,7 +81,6 @@ class ServeConfig:
     cache_dir: Path | None = None      # where extracted poster frames go (the session temp folder)
     strips_dir: Path | None = None     # where trick-play sprite sheets go (the session temp folder)
     ffmpeg: Path | None = None
-    notes_path: Path | None = None     # <output folder>/notes.txt, the file the desktop's Notes button edits
     library_root: Path | None = None   # the output folder: frames.json and .vidgrab-frames/ (the Canvas) live there
     certfile: Path | None = None       # HTTPS: VidGrab's own certificate (serve/selfsigned.py) ...
     keyfile: Path | None = None        # ... and its key; both set = TLS
@@ -102,7 +97,7 @@ class ServeState:
     catalog: Catalog
     sessions: auth.SessionStore = field(default_factory=auth.SessionStore)
     guard: auth.LoginGuard = field(default_factory=auth.LoginGuard)
-    on_event: Callable[[str, str], None] | None = None   # (kind, text): login / fail / locked / denied / notes / error
+    on_event: Callable[[str, str], None] | None = None   # (kind, text): login / fail / locked / denied / error
     tls: bool = False                                     # serving https (the cookie gets Secure, the link https://)
     library: object | None = None                         # a serve/library.LibraryBridge from the app; None = sheet off
     caster: object | None = None                          # a cast/remote.Remote: the phone casts to a TV; None = off
@@ -342,8 +337,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._api_videos(s)
         if path == "/api/me":
             return self._json(HTTPStatus.OK, {"user": s.user, "viewers": len(self.st.sessions.active())})
-        if path == "/api/notes":
-            return self._api_notes_get()
         if path == "/api/frames":
             d = frames_file.load(self.st.cfg.library_root, self.st.catalog.get())
             d["progress"] = self.st.catalog.meta().get("frames_progress")   # [done, total] while extracting
@@ -385,8 +378,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self) -> None:
         path = urlsplit(self.path).path
-        limit = notes_file.MAX_BYTES + 4096 if path == "/api/notes" else MAX_FORM
-        body = self._read_body(limit)   # always first: on keep-alive an unread body would corrupt the next request
+        body = self._read_body(MAX_FORM)   # always first: on keep-alive an unread body would corrupt the next request
         if not self._same_origin():
             return self._text(HTTPStatus.FORBIDDEN, "Cross-site request refused.")
         if path == "/login":
@@ -396,10 +388,6 @@ class Handler(BaseHTTPRequestHandler):
             self.st.sessions.revoke(self._cookie_token())
             return self._send(HTTPStatus.SEE_OTHER, b"", "text/plain",
                               {"Location": "/login", **self._set_cookie("", 0), "Cache-Control": "no-store"})
-        if path == "/api/notes":
-            if self._session() is None:
-                return self._json(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
-            return self._api_notes_post(body)
         if path == "/api/library/folder":
             if self._session() is None:
                 return self._json(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
@@ -568,7 +556,7 @@ class Handler(BaseHTTPRequestHandler):
             self.st.event("edit", f"{self.ip} {'renamed' if what == 'rename' else 'deleted'} a video")
         self._json(HTTPStatus.OK, {"ok": True})
 
-    # ---------------------------------------------------------------- the queue + notes
+    # ---------------------------------------------------------------- the queue
     def _api_videos(self, s: auth.Session) -> None:
         rows = self.st.catalog.get()            # queue order (the desktop's default)
         active = any(r.section in ("Downloading", "Queued") for r in rows)
@@ -580,45 +568,9 @@ class Handler(BaseHTTPRequestHandler):
         meta = self.st.catalog.meta()
         self._json(HTTPStatus.OK, {"rows": out, "count": len(rows), "user": s.user,
                                    "title": self.st.cfg.title, "active": active,
-                                   "notes": self.st.cfg.notes_path is not None,
                                    "edit": self.st.editor is not None,   # star / rename / delete are offered
                                    # the PC reading its library: [checked, total] while it runs, else null
                                    "scan": meta.get("library_scan")})
-
-    def _api_notes_get(self) -> None:
-        p = self.st.cfg.notes_path
-        if p is None:
-            return self._json(HTTPStatus.NOT_FOUND, {"error": "no notes file"})
-        try:
-            text, mtime = notes_file.read(p)
-        except OSError as e:
-            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not read the notes: {e}"})
-        self._json(HTTPStatus.OK, {"text": text, "mtime": mtime, "name": p.name})
-
-    def _api_notes_post(self, body: bytes | None) -> None:
-        p = self.st.cfg.notes_path
-        if p is None:
-            return self._json(HTTPStatus.NOT_FOUND, {"error": "no notes file"})
-        if body is None:
-            return self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "The notes are too large to save."})
-        try:
-            d = json.loads(body.decode("utf-8"))
-            text = str(d.get("text", ""))
-            base = d.get("mtime")
-            base = float(base) if base is not None else None
-        except (ValueError, AttributeError, TypeError):
-            return self._json(HTTPStatus.BAD_REQUEST, {"error": "bad request"})
-        if len(text.encode("utf-8")) > notes_file.MAX_BYTES:
-            return self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "The notes are too large to save."})
-        try:
-            saved, current, mtime = notes_file.write(p, text, base)
-        except OSError as e:
-            return self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save the notes: {e}"})
-        if not saved:
-            return self._json(HTTPStatus.CONFLICT, {"error": "The notes changed on the PC meanwhile.",
-                                                    "text": current, "mtime": mtime})
-        self.st.event("notes", f"Notes saved from {self.ip}")
-        self._json(HTTPStatus.OK, {"ok": True, "mtime": mtime})
 
     # ---------------------------------------------------------------- sign-in
     def _login_page(self, error: str = "", status: int = HTTPStatus.OK, wait: float = 0.0) -> None:

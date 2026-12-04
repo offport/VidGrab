@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
                       password_hash=auth.hash_password(a.password), port=a.port, network=network,
                       host=a.host,
                       cache_dir=tmp, strips_dir=tmp / "strips", ffmpeg=ffmpeg if ffmpeg.is_file() else None,
-                      notes_path=root / "notes.txt", library_root=root)
+                      library_root=root)
     try:
         if tls_mode == TLS_SELFSIGNED:
             import socket

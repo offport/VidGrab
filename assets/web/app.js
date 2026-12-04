@@ -1,7 +1,7 @@
 /* VidGrab web: the desktop's Grid and Canvas views in a browser. Sections (Downloading / Queued / Done / Needs
    attention), the same cards (16:9 picture, quality + length badges, progress line, title, site, status chip), the
    zoom levels (three card sizes on a phone, the desktop's four widths on a wide screen), the hover (frame strip)
-   preview and the press-and-hold preview you scrub by sliding a finger, the same search / sort / filters, the Notes,
+   preview and the press-and-hold preview you scrub by sliding a finger, the same search / sort / filters,
    and the Canvas: an infinite, draggable, zoomable
    wall of frames from frames.json.
    The page never links to a file; the <video> gets /video/<id>, which streams with Range requests. A video can
@@ -58,7 +58,7 @@
   const CAT_LABELS = { downloading: "Downloading", queued: "Queued", done: "Done", attention: "Needs attention" };
 
   const state = {
-    rows: [], active: false, hasNotes: true,
+    rows: [], active: false,
     scan: null,                                      // the PC reading its library: [checked, total] while it runs
     loaded: false, edit: false, limit: 0, viewKey: "",   // the first list is in; star / rename / delete offered; cards drawn so far
     q: "", terms: [], sort: "added", desc: true, fav: false, category: "all", qualityMin: 0, duration: "", date: "all",
@@ -120,8 +120,6 @@
     state.loaded = true; state.edit = !!data.edit;
     state.rows = data.rows || []; state.active = !!data.active;
     state.scan = Array.isArray(data.scan) && data.scan.length === 2 ? data.scan : null;
-    state.hasNotes = data.notes !== false;
-    $("notesbtn").hidden = !state.hasNotes;
     document.title = data.title || "VidGrab";
     render();
     renderScan();
@@ -806,64 +804,6 @@
   $("modegrid").addEventListener("click", () => setMode("grid"));
   $("modecanvas").addEventListener("click", () => setMode("canvas"));
 
-  // ---- notes (the desktop's Notes dialog, the same notes.txt) ------------------------------------
-  const notes = { text: "", mtime: null, dirty: false, open: false, saving: false };
-  const nt = $("notestext"), nstatus = $("notesstatus"), nreload = $("notesreload");
-  async function openNotes() {
-    $("notes").hidden = false; notes.open = true; document.body.style.overflow = "hidden";
-    nstatus.textContent = "Loading…"; nreload.hidden = true; nt.disabled = true;
-    try {
-      const r = await fetch("/api/notes", { credentials: "same-origin", cache: "no-store" });
-      if (r.status === 401) { location.href = "/login"; return; }
-      const d = await r.json();
-      if (!r.ok) { nstatus.textContent = d.error || ("Could not load (" + r.status + ")"); return; }
-      notes.text = d.text; notes.mtime = d.mtime; notes.dirty = false;
-      nt.value = d.text; nt.disabled = false; nstatus.textContent = ""; nt.focus();
-    } catch (e) { nstatus.textContent = "VidGrab is not reachable."; }
-  }
-  async function saveNotes(evenIfClean) {
-    // The save carries the mtime the text was based on; after a conflict notes.mtime is null, so the next Save
-    // overwrites knowingly (the status line says so). Nothing else ever overwrites blindly.
-    if (notes.saving || nt.disabled) return true;
-    const text = nt.value;
-    if (!notes.dirty && !evenIfClean) { nstatus.textContent = "Saved"; return true; }
-    notes.saving = true; nstatus.textContent = "Saving…";
-    try {
-      const r = await fetch("/api/notes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                                           body: JSON.stringify({ text, mtime: notes.mtime }) });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 409) {
-        notes.conflict = d; nstatus.textContent = "Changed on the PC meanwhile. Save again to overwrite, or load the PC's version.";
-        nreload.hidden = false; notes.mtime = null;   // the next Save overwrites knowingly
-        return false;
-      }
-      if (!r.ok) { nstatus.textContent = d.error || ("Save failed (" + r.status + ")"); return false; }
-      notes.mtime = d.mtime; notes.text = text; notes.dirty = false; nreload.hidden = true;
-      nstatus.textContent = "Saved"; setTimeout(() => { if (nstatus.textContent === "Saved") nstatus.textContent = ""; }, 1800);
-      return true;
-    } catch (e) { nstatus.textContent = "Save failed: VidGrab is not reachable."; return false; }
-    finally { notes.saving = false; }
-  }
-  async function closeNotes() {
-    if (notes.dirty && !nt.disabled) { const ok = await saveNotes(false); if (!ok) return; }   // like the desktop: never lose notes on close
-    $("notes").hidden = true; notes.open = false; document.body.style.overflow = "";
-  }
-  nt.addEventListener("input", () => { notes.dirty = nt.value !== notes.text; if (notes.dirty) nstatus.textContent = "Unsaved changes"; });
-  $("notesbtn").addEventListener("click", openNotes);
-  $("notesclose").addEventListener("click", closeNotes);
-  $("notessave").addEventListener("click", () => saveNotes(true));
-  nreload.addEventListener("click", () => { if (notes.conflict) { nt.value = notes.conflict.text; notes.text = nt.value; notes.mtime = notes.conflict.mtime; notes.dirty = false; nreload.hidden = true; nstatus.textContent = "Loaded the PC's version"; } });
-  $("notescopy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(nt.value); nstatus.textContent = "Copied to clipboard"; }
-    catch (e) { nt.select(); document.execCommand && document.execCommand("copy"); nstatus.textContent = "Copied"; }
-    setTimeout(() => { if (nstatus.textContent.startsWith("Copied")) nstatus.textContent = ""; }, 1800);
-  });
-  addEventListener("pagehide", () => {   // leaving with unsaved notes: a best-effort save in the background
-    if (notes.open && notes.dirty && !nt.disabled && navigator.sendBeacon) {
-      navigator.sendBeacon("/api/notes", new Blob([JSON.stringify({ text: nt.value, mtime: notes.mtime })], { type: "application/json" }));
-    }
-  });
-
   // ---- where the videos are: the output folder on the PC (the desktop's folder button, for a phone).
   // /api/library says where things stand; the sheet comes up on its own after a sign-in when the folder is not
   // there ("chosen" false), once per browser session, and is always a tap away (the folder button in the tools
@@ -1462,7 +1402,6 @@
       return;
     }
     const back = TV.isBack(e);   // Esc; on a TV also the remote's Back / Return
-    if (notes.open) { if (back) { closeNotes(); e.preventDefault(); } return; }
     if (lib.open) { if (back) { if (!pickerEl.hidden) closePicker(); else closeLib(); e.preventDefault(); } return; }
     if (back && !sheet.hidden) { openSheet(false); e.preventDefault(); return; }
     if (state.mode === "canvas" && document.activeElement === cv && !e.ctrlKey && !e.metaKey && !e.altKey && wallKey(e)) { e.preventDefault(); return; }

@@ -162,8 +162,8 @@ class MetaJob(_Job):
             return
         cmd = [str(exe), "--ignore-config", "--no-cache-dir", "--no-playlist", "--skip-download", "--no-warnings",
                "--encoding", "utf-8", "--print", "VGMETA\t%(title)s\t%(thumbnail)s\t%(duration)s\t%(filesize,filesize_approx)s"]
-        if self.settings.net_proxy:
-            cmd += ["--proxy", self.settings.net_proxy]
+        if self.settings.proxy:
+            cmd += ["--proxy", self.settings.proxy]
         cmd += ["--", self.item.url]
         found: list[str] = []
 

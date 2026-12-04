@@ -29,7 +29,7 @@ from .delegate import FilterBar, QueueHeader, QueueView
 from .grid import QueueGrid
 from .canvas import CanvasView
 from .dialogs import (AdvancedFiltersDialog, FailureLogDialog, AboutDialog, AddUrlsDialog,
-                      NotesDialog, SettingsDialog, Toast, pick_files, pick_folder)
+                      SettingsDialog, Toast, pick_files, pick_folder)
 from .hero import HeroStrip
 from .logpanel import LogPanel
 from .castdialog import CastDialog
@@ -47,8 +47,9 @@ from .reel import ReelJob, ReelSignals
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ITEM_FIELDS = {f.name for f in fields(Item)} - {"id", "log"}
-COMPACT_BELOW = 1720  # top bar: icon-only secondary buttons (and dot-only / lock-only pills) under this width: the
-#                       full-label bar needs about 1700 px with the lockup and the LOCK and SERVE pills
+COMPACT_BELOW = 1200  # top bar: under this width the secondary buttons lose their words (icon + tooltip only) and
+#                       the lockup its wordmark; the full-label bar needs about 1190 px with icon-only pills
+PILLS_COMPACT_BELOW = 1440  # the LOCK pill keeps only its padlock under this width
 
 
 class QualityCombo(QComboBox):
@@ -279,14 +280,6 @@ class MainWindow(QMainWindow):
         sep2 = QFrame()
         sep2.setObjectName("sep")
         h.addWidget(sep2)
-        self.b_notes = QPushButton()
-        self.b_notes.setObjectName("notes")
-        self.b_notes.setIcon(icons.icon("edit", theme.TEXT2))
-        self.b_notes.setIconSize(icons.icon_size(18))
-        self.b_notes.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.b_notes.setToolTip("Notes — jot notes and paste URLs to grab later (notes.txt in the output folder)")
-        self.b_notes.clicked.connect(self.open_notes)
-        h.addWidget(self.b_notes)
         self.b_folder = QPushButton()
         self.b_folder.setObjectName("folder")
         self.b_folder.setIcon(icons.icon("folder", theme.TEXT2))
@@ -299,6 +292,7 @@ class MainWindow(QMainWindow):
         self._labelled = [(self.b_import, "Import .txt"), (self.b_paste, "Paste"), (self.b_start, "Start"),
                           (self.b_pause, "Pause"), (self.b_stop, "Stop")]
         self._compact = False
+        self._pills_compact = False
         self.b_lock = QPushButton()   # the lock (ui/lockscreen.py): the windows off the screen, everything keeps running
         self.b_lock.setObjectName("serve")
         self.b_lock.setFont(theme.font(theme.BODY, 11, 700, spacing=1.0))
@@ -411,7 +405,7 @@ class MainWindow(QMainWindow):
         super().resizeEvent(e)
         self.topbar.setGeometry(0, 0, self.hero.width(), theme.TOPBAR_H)
         self.topbar.raise_()
-        self._apply_compact(self.width() < COMPACT_BELOW)
+        self._apply_compact(self.width() < COMPACT_BELOW, self.width() < PILLS_COMPACT_BELOW)
         self._update_folder_labels()
         self.toast.place()
         self.header.update()
@@ -421,7 +415,10 @@ class MainWindow(QMainWindow):
         self.topbar.setGeometry(0, 0, self.hero.width(), theme.TOPBAR_H)
         self.topbar.raise_()
 
-    def _apply_compact(self, compact: bool) -> None:
+    def _apply_compact(self, compact: bool, pills: bool) -> None:
+        if pills != self._pills_compact:
+            self._pills_compact = pills
+            self._update_lock()                      # the LOCK pill keeps its lock only
         if compact == self._compact:
             return
         self._compact = compact
@@ -437,7 +434,6 @@ class MainWindow(QMainWindow):
                 b.setMaximumWidth(16777215)
         self.quality.setMinimumWidth(80 if compact else 92)
         self._set_brand(self._brand_mark if compact else self._brand_full)   # drop the word when space is tight; the mark stays
-        self._update_lock()                          # the LOCK pill keeps its lock only
 
     def _set_brand(self, pm) -> None:
         self.brand.setPixmap(pm)
@@ -576,7 +572,7 @@ class MainWindow(QMainWindow):
     def _request_thumb(self, it: Item) -> None:
         if it.thumbnail and it.id not in self.thumb_requested and it.id not in self.model.thumbs:
             self.thumb_requested.add(it.id)
-            pool().start(ThumbJob(self.sig, it.id, it.thumbnail, self.settings.net_proxy, self.closing))
+            pool().start(ThumbJob(self.sig, it.id, it.thumbnail, self.settings.proxy, self.closing))
 
     def _on_thumb(self, item_id: int, data: bytes) -> None:
         pm = QPixmap()
@@ -795,7 +791,7 @@ class MainWindow(QMainWindow):
         self.sb_folder.setText(fm.elidedText(path, Qt.TextElideMode.ElideMiddle, 320))
 
     def _update_lock(self) -> None:
-        compact = getattr(self, "_compact", False)   # the bar's compact mode: the padlock alone
+        compact = getattr(self, "_pills_compact", False)   # a narrow bar: the padlock alone
         self.b_lock.setText("" if compact else "LOCK")
         self.b_lock.setMinimumWidth(38 if compact else 0)
         self.b_lock.setMaximumWidth(38 if compact else 16777215)
@@ -823,9 +819,6 @@ class MainWindow(QMainWindow):
             self._update_folder_labels()
             self._folder_changed()
             self.toast.show_text(f"Videos go to {d}")
-
-    def open_notes(self) -> None:
-        NotesDialog(self, Path(self.settings.output_root) / "notes.txt").exec()
 
     def open_filters(self) -> None:
         AdvancedFiltersDialog(self, self.model).exec()  # applies live to the shared model (both views)
@@ -1011,7 +1004,7 @@ class MainWindow(QMainWindow):
         cfg = ServeConfig(web_dir=paths.assets_dir() / "web", fonts_dir=paths.fonts_dir(), user=s.serve_user,
                           password_hash=s.serve_password_hash, port=int(s.serve_port), network=s.serve_network,
                           cache_dir=self.session.subdir("serve"), strips_dir=self.session.subdir("serve-strips"),
-                          ffmpeg=ffmpeg if ffmpeg.is_file() else None, notes_path=Path(s.output_root) / "notes.txt",
+                          ffmpeg=ffmpeg if ffmpeg.is_file() else None,
                           library_root=Path(s.output_root))
         catalog = Catalog(catalog_snapshot(self.model.all_items, s), self._catalog_meta())
         self._serve_starting, self._serve_cancel, self._serve_show_when_ready = True, False, show
@@ -1077,7 +1070,6 @@ class MainWindow(QMainWindow):
             self._thumb_bytes.pop(k, None)
         self.server.state.catalog.set(catalog_snapshot(items, self.settings), self._catalog_meta(),
                                       dict(self._thumb_bytes))
-        self.server.cfg.notes_path = Path(self.settings.output_root) / "notes.txt"  # follows the output folder
         self.server.cfg.library_root = Path(self.settings.output_root)
         self._update_serve_status()
 
@@ -1151,8 +1143,6 @@ class MainWindow(QMainWindow):
             self._update_serve_status()
         elif kind in ("fail", "locked", "denied"):
             self.toast.show_text(f"Web: {text}", 8000)
-        elif kind == "notes":
-            self.toast.show_text(f"Web: {text} (notes.txt in the output folder)", 5000)
         elif kind == "library":
             self.toast.show_text(f"Web: {text}", 6000)
         # "tls": a failed handshake (someone tried plain http on the https port); not worth a toast

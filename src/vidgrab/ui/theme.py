@@ -111,9 +111,6 @@ QPushButton[ghost="true"]:hover {{ background: rgba(255,255,255,0.08); color: {T
 QPushButton#gear {{ background: transparent; border: 1px solid transparent; min-width: 34px; max-width: 34px; padding: 0; }}
 QPushButton#gear:hover {{ background: rgba(255,255,255,0.10); }}
 QPushButton#gear::menu-indicator {{ image: none; width: 0; }}
-QPushButton#notes {{ background: transparent; border: 1px solid transparent; min-width: 34px; max-width: 34px; padding: 0; }}
-QPushButton#notes:hover {{ background: rgba(255,255,255,0.10); }}
-QPushButton#notes[active="true"] {{ background: #2B0A0C; border: 1px solid {RED}; }}
 QPushButton#hdrFilter[active="true"] {{ background: #2B0A0C; border: 1px solid {RED}; color: {TEXT}; }}
 QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 6px; }}
 QToolButton:hover {{ background: rgba(255,255,255,0.10); }}

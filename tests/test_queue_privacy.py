@@ -85,3 +85,15 @@ def test_export_writes_report_and_failed(tmp_path):
     rep, failed = export([a, b], tmp_path)
     assert "Blocked: CAPTCHA" in rep.read_text(encoding="utf-8-sig")
     assert failed.read_text().splitlines() == ["# Blocked: CAPTCHA: captcha", "https://g.example/url?q=1"]
+
+
+def test_no_code_reads_a_setting_that_is_gone():
+    """A removed setting read inside a Qt slot fails silently (thumbnails and titles stopped loading that way)."""
+    import re
+    from pathlib import Path
+    from vidgrab.core.model import Settings
+    known = set(dir(Settings()))
+    src = Path(__file__).resolve().parents[1] / "src" / "vidgrab"
+    for p in src.rglob("*.py"):
+        for m in re.finditer(r"self\.settings\.(\w+)", p.read_text(encoding="utf-8")):
+            assert m.group(1) in known, f"{p.name}: {m.group(0)}"
