@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="same-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VidGrab">
+<title>{{title}} · Sign in</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<script src="/static/tv.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="login-body">
+<main class="login">
+  <div class="lockup">
+    <img class="mark big" src="/static/vidgrab.svg" alt="" width="72" height="72">
+    <h1 class="word">VIDGRAB</h1>
+  </div>
+  <p class="sub">Sign in to watch your videos.</p>
+  {{error}}
+  <form method="post" action="/login" autocomplete="on">
+    <label>User name
+      <input name="user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+  <p class="hint">Your videos stay on the PC. Nothing can be downloaded from here.</p>
+  <button class="linkbtn" id="tvtoggle" type="button">On a TV? Switch to TV mode</button>
+</main>
+</body>
+</html>

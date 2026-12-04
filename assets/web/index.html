@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VidGrab">
+<meta name="referrer" content="same-origin">
+<title>VidGrab</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<script src="/static/tv.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top" id="top">
+  <a class="brand" href="/" aria-label="VidGrab">
+    <img class="mark" src="/static/vidgrab.svg" alt="" width="26" height="26">
+    <span class="word">VIDGRAB</span>
+  </a>
+  <span class="count" id="count" aria-live="polite">QUEUE</span>
+  <button class="ibtn" id="notesbtn" type="button" title="Notes" aria-label="Notes">
+    <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 12.2l.9-2.8 6-6 1.9 1.9-6 6z"/><path d="M9.2 4.9l1.9 1.9"/></svg>
+  </button>
+  <button class="ibtn" id="refresh" type="button" title="Refresh" aria-label="Refresh the list">
+    <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 11-1.6-3.7M13 2.5v3h-3"/></svg>
+  </button>
+  <form method="post" action="/logout" class="logout" id="logoutForm">
+    <button class="ibtn" type="submit" title="Sign out" aria-label="Sign out">
+      <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2.5H3.5v11h3M10 5l3 3-3 3M13 8H6.5"/></svg>
+    </button>
+  </form>
+</header>
+
+<div class="tools">
+  <div class="toolrow r1">
+    <div class="modes" role="group" aria-label="View">
+      <button class="mode on" id="modegrid" type="button" aria-pressed="true">Grid</button>
+      <button class="mode" id="modecanvas" type="button" aria-pressed="false">Canvas</button>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13.5 13.5"/></svg>
+      <input id="q" type="search" placeholder="Search your videos" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search">
+    </label>
+  </div>
+  <div class="toolrow r2">
+    <div class="sortwrap">
+      <select id="sort" aria-label="Sort by">
+        <option value="added">Queue order</option>
+        <option value="date">Date</option>
+        <option value="length">Length</option>
+        <option value="size">Size</option>
+        <option value="quality">Quality</option>
+        <option value="name">Name</option>
+        <option value="site">Website</option>
+        <option value="status">Status</option>
+        <option value="progress">Progress</option>
+      </select>
+      <button class="ibtn small" id="sortdir" type="button" title="Sort direction" aria-label="Flip the sort direction">▼</button>
+    </div>
+    <span class="grow"></span>
+    <button class="ibtn" id="filterbtn" type="button" title="Filter: status, quality, length, date" aria-label="Filters" aria-expanded="false">
+      <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11l-4.2 5v3.3l-2.6 1.2V9z"/></svg>
+    </button>
+    <button class="ibtn" id="libbtn" type="button" title="Where the videos are: a folder on the PC" aria-label="Where the videos are" hidden>
+      <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 013.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0114 6v6a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 12z"/></svg>
+    </button>
+    <button class="ibtn" id="castopen" type="button" title="Cast to a TV: the PC plays a video on a television, this is the remote" aria-label="Cast to a TV" hidden>
+      <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5V4.2A1.2 1.2 0 013.2 3h9.6A1.2 1.2 0 0114 4.2v7.6a1.2 1.2 0 01-1.2 1.2H9.5"/><path d="M2 8a5 5 0 015 5M2 10.6A2.4 2.4 0 014.4 13"/><path d="M2.1 13h.01"/></svg>
+    </button>
+    <div class="zoom tvonly" role="group" aria-label="Text size">
+      <button class="ibtn small" id="tvsmaller" type="button" title="Smaller text (for a big screen seen from close by)" aria-label="Smaller text">A−</button>
+      <button class="ibtn small" id="tvbigger" type="button" title="Bigger text (for a small screen, or a sofa far away)" aria-label="Bigger text">A+</button>
+    </div>
+    <button class="ibtn" id="tvbtn" type="button" title="TV mode: big cards, the remote's arrows and OK" aria-label="TV mode" aria-pressed="false">
+      <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="3" width="12.4" height="8.2" rx="1.2"/><path d="M5.5 13.5h5"/></svg>
+    </button>
+    <div class="zoom" role="group" aria-label="Card size">
+      <button class="ibtn small" id="zoomout" type="button" title="Smaller cards (Ctrl −, pinch)" aria-label="Smaller cards">−</button>
+      <button class="ibtn small" id="zoomin" type="button" title="Bigger cards (Ctrl +, pinch)" aria-label="Bigger cards">+</button>
+    </div>
+  </div>
+</div>
+<div class="filterbar" id="filterbar" hidden><span class="fblabel">Filters</span><span id="filterchips"></span><button class="fclear" id="clearall" type="button">Clear all</button></div>
+
+<main id="grid" class="grid" aria-live="polite"></main>
+<p id="more" class="more-note" hidden></p>
+<p id="empty" class="empty" hidden></p>
+<div id="scan" class="scan" role="status" aria-live="polite">
+  <div class="scanin">
+    <svg class="ring spin" id="ring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+      <defs><mask id="dots" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="3.6 10.013"/>
+      </mask></defs>
+      <g mask="url(#dots)">
+        <circle class="track" cx="60" cy="60" r="52"/>
+        <circle class="fill" id="scanfill" cx="60" cy="60" r="52"/>
+      </g>
+    </svg>
+    <div class="scanpct" id="scanpct"></div>
+    <div class="scanword" id="scanword">LOADING</div>
+    <div class="scansub" id="scansub">Asking the PC for your videos</div>
+  </div>
+</div>
+<div id="canvaswrap" class="canvaswrap" hidden><canvas id="canvas" tabindex="0" aria-label="Frame wall: drag to pan, pinch or wheel to zoom, tap a frame to play from there; on a TV the arrows move, OK plays the framed moment"></canvas></div>
+
+<div id="preview" class="preview" hidden aria-hidden="true"><div class="pvframe" id="pvframe"></div></div>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-label="Filters">
+  <div class="sheetin">
+    <div class="sheethead"><span class="sec">FILTER</span><button class="ibtn small" id="sheetclose" type="button" aria-label="Close">✕</button></div>
+    <div class="fgroup"><div class="flabel">Status</div><div class="fopts" data-dim="category"></div></div>
+    <div class="fgroup"><div class="flabel">Favorites</div><div class="fopts" data-dim="fav"></div></div>
+    <div class="fgroup"><div class="flabel">Quality</div><div class="fopts" data-dim="quality"></div></div>
+    <div class="fgroup"><div class="flabel">Length</div><div class="fopts" data-dim="duration"></div></div>
+    <div class="fgroup"><div class="flabel">Date</div><div class="fopts" data-dim="date"></div></div>
+  </div>
+</div>
+
+<section id="notes" class="notes" hidden aria-label="Notes">
+  <div class="notesin">
+    <div class="noteshead"><h2 class="word">NOTES</h2><button class="ibtn" id="notesclose" type="button" aria-label="Close notes">✕</button></div>
+    <p class="hint" id="noteshint">Notes and URLs, the same notes.txt the desktop edits. Saved when you press Save or close.</p>
+    <textarea id="notestext" spellcheck="false" placeholder="Jot notes, paste URLs to grab later…"></textarea>
+    <div class="notesbar">
+      <button class="chip" id="notescopy" type="button">Copy</button>
+      <span class="notesstatus" id="notesstatus"></span>
+      <span class="grow"></span>
+      <button class="chip" id="notesreload" type="button" hidden>Load the PC's version</button>
+      <button class="primary small" id="notessave" type="button">Save</button>
+    </div>
+  </div>
+</section>
+
+<section id="lib" class="lib" hidden aria-label="Where the videos are">
+  <div class="libin">
+    <div class="libhead"><h2 class="word">WHERE ARE THE VIDEOS?</h2><button class="ibtn" id="libclose" type="button" aria-label="Close">✕</button></div>
+    <p class="hint left" id="libhint">VidGrab shows the videos in one folder on the PC. Pick that folder.</p>
+    <div id="libfolder" class="libpane">
+      <div class="libcard" id="foldercard">
+        <div class="libstate" id="folderstate">VIDEOS GO TO</div>
+        <div class="libmeta" id="foldermeta"></div>
+        <p class="hint left" id="foldernote"></p>
+      </div>
+      <div class="flabel">The folder</div>
+      <div class="pathrow">
+        <input id="folderpath" type="text" placeholder="C:\Users\you\Videos\VidGrab" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="The folder's path">
+        <button class="chip" id="folderbrowse" type="button">Browse…</button>
+      </div>
+      <p class="hint left">Type the folder's path, or browse the PC's drives. The videos already in it appear on this page; new ones go into it.</p>
+      <p class="formerr" id="foldererr" hidden role="alert"></p>
+      <div class="librow"><button class="primary small" id="folderuse" type="button">Use this folder</button></div>
+    </div>
+
+  </div>
+</section>
+
+<div id="picker" class="picker" hidden role="dialog" aria-label="Pick">
+  <div class="pickerin">
+    <div class="sheethead"><span class="sec" id="pickertitle">PICK A FOLDER</span><button class="ibtn small" id="pickerclose" type="button" aria-label="Close">✕</button></div>
+    <p class="hint left" id="pickerhint"></p>
+    <div class="pathrow" id="pickerpathrow">
+      <input id="pickerpath" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Path">
+      <button class="chip" id="pickergo" type="button">Go</button>
+    </div>
+    <div class="browsebar" id="pickerbar"><button class="chip" id="pickerup" type="button">‹ Up</button><span class="browsehere" id="pickerhere"></span></div>
+    <div class="browselist" id="pickerlist" role="listbox"></div>
+    <p class="hint left" id="pickerstatus"></p>
+    <div class="librow">
+      <span class="grow"></span>
+      <button class="chip" id="pickercancel" type="button">Cancel</button>
+      <button class="primary small" id="pickeruse" type="button">USE THIS FOLDER</button>
+    </div>
+  </div>
+</div>
+
+<section id="player" class="player" hidden aria-label="Player">
+  <div class="pbar">
+    <button class="ibtn" id="back" type="button" aria-label="Back to the list">
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+    </button>
+    <div class="ptitle" id="ptitle"></div>
+    <button class="ibtn" id="pfav" type="button" title="Favorite" aria-label="Favorite" aria-pressed="false" hidden>
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></svg>
+    </button>
+    <button class="ibtn" id="pmore" type="button" title="More: rename, delete" aria-label="More: rename, delete" hidden>
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>
+    </button>
+    <button class="ibtn" id="castbtn" type="button" title="Play this on a TV" aria-label="Play this on a TV" hidden>
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5V4.2A1.2 1.2 0 013.2 3h9.6A1.2 1.2 0 0114 4.2v7.6a1.2 1.2 0 01-1.2 1.2H9.5"/><path d="M2 8a5 5 0 015 5M2 10.6A2.4 2.4 0 014.4 13"/><path d="M2.1 13h.01"/></svg>
+    </button>
+    <button class="ibtn" id="fs" type="button" title="Full screen" aria-label="Full screen">
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/></svg>
+    </button>
+  </div>
+  <div class="stage" id="stage">
+    <video id="video" controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" x-webkit-airplay="deny"></video>
+    <div class="perror" id="perror" hidden></div>
+    <div class="tvosd" id="tvosd" aria-hidden="true">
+      <div class="tvstate" id="tvstate"></div>
+      <div class="tvbottom">
+        <div class="tvthumb" id="tvthumb" hidden><div class="tvthumbimg" id="tvthumbimg"></div></div>
+        <div class="tvbarrow">
+          <span class="tvtime" id="tvcur">0:00</span>
+          <div class="tvbar" id="tvbar"><div class="tvfill" id="tvfill"></div><div class="tvknob" id="tvknob"></div></div>
+          <span class="tvtime" id="tvdur"></span>
+        </div>
+        <div class="tvhint" id="tvhint">OK: play / pause · ◀ ▶: 10 s (hold to go faster) · ▲ ▼: 1 min · BACK: the list</div>
+      </div>
+    </div>
+  </div>
+  <div class="pmeta" id="pmeta"></div>
+</section>
+
+<div id="peek" class="peek" hidden aria-hidden="true">
+  <div class="peekin">
+    <div class="peekframe" id="peekframe"></div>
+    <div class="peekbar" id="peekbar"><div class="peekfill" id="peekfill"></div><div class="peekknob" id="peekknob"></div></div>
+    <div class="peektitle"><span class="peektime" id="peektime"></span><span id="peekname"></span></div>
+    <div class="peekhint" id="peekhint">Slide left or right to scrub · release to close · tap the card to play</div>
+  </div>
+</div>
+<div id="cast" class="sheet" hidden role="dialog" aria-label="Cast to a TV">
+  <div class="sheetin">
+    <div class="sheethead"><span class="sec">CAST TO A TV</span><button class="ibtn small" id="castclose" type="button" aria-label="Close">✕</button></div>
+    <div class="libcard" id="castcard">
+      <div class="libstate" id="caststate">NOT CASTING</div>
+      <div class="libmeta" id="casttitle"></div>
+      <div class="castseek">
+        <span class="casttime" id="castcur">0:00</span>
+        <input id="castpos" type="range" min="0" max="0" step="1" value="0" aria-label="Where the TV is in the video">
+        <span class="casttime" id="castdur">0:00</span>
+      </div>
+      <div class="castjumps" id="castjumps" role="group" aria-label="Jump back or ahead">
+        <button class="chip" type="button" data-jump="-60" aria-label="Back 60 seconds">−60</button>
+        <button class="chip" type="button" data-jump="-30" aria-label="Back 30 seconds">−30</button>
+        <button class="chip" type="button" data-jump="-10" aria-label="Back 10 seconds">−10</button>
+        <button class="chip" type="button" data-jump="10" aria-label="Ahead 10 seconds">+10</button>
+        <button class="chip" type="button" data-jump="30" aria-label="Ahead 30 seconds">+30</button>
+        <button class="chip" type="button" data-jump="60" aria-label="Ahead 60 seconds">+60</button>
+      </div>
+      <div class="librow castkeys">
+        <button class="primary small" id="casttoggle" type="button">Pause</button>
+        <span class="grow"></span>
+        <button class="chip" id="caststop" type="button">Stop</button>
+      </div>
+      <div class="castspeed" id="castspeed" role="group" aria-label="Fast forward">
+        <span class="castword">Fast forward</span>
+        <button class="chip" type="button" data-speed="1" aria-pressed="true">1×</button>
+        <button class="chip" type="button" data-speed="2" aria-pressed="false">2×</button>
+        <button class="chip" type="button" data-speed="4" aria-pressed="false">4×</button>
+        <button class="chip" type="button" data-speed="8" aria-pressed="false">8×</button>
+      </div>
+      <label class="castvol" id="castvolrow">TV volume<input id="castvolume" type="range" min="0" max="100" step="1" value="0" aria-label="The TV's volume"></label>
+      <p class="hint left" id="castnote"></p>
+    </div>
+    <p class="formerr" id="casterr" hidden role="alert"></p>
+    <div class="librow"><span class="flabel castlabel">On the PC's network</span><span class="grow"></span><button class="chip" id="castsearch" type="button">Search again</button></div>
+    <div class="browselist castlist" id="castlist" role="listbox"></div>
+    <p class="hint left" id="casthint"></p>
+  </div>
+</div>
+<div id="act" class="sheet" hidden role="dialog" aria-label="Video actions">
+  <div class="sheetin">
+    <div class="sheethead"><div class="acttitle" id="acttitle"></div><button class="ibtn small" id="actclose" type="button" aria-label="Close">✕</button></div>
+    <div class="actmeta" id="actmeta"></div>
+    <div class="actlist" id="actmain">
+      <button class="actrow" id="actplay" type="button"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3l8 5-8 5z"/></svg><span>Play</span></button>
+      <button class="actrow" id="actfav" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></svg><span id="actfavtext">Add to favorites</span></button>
+      <button class="actrow" id="actcast" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5V4.2A1.2 1.2 0 013.2 3h9.6A1.2 1.2 0 0114 4.2v7.6a1.2 1.2 0 01-1.2 1.2H9.5"/><path d="M2 8a5 5 0 015 5M2 10.6A2.4 2.4 0 014.4 13"/></svg><span>Play on a TV</span></button>
+      <button class="actrow" id="actrename" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 12.2l.9-2.8 6-6 1.9 1.9-6 6z"/><path d="M9.2 4.9l1.9 1.9"/></svg><span>Rename</span></button>
+      <button class="actrow danger" id="actdelete" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v3.5M9.2 7v3.5"/></svg><span>Delete</span></button>
+    </div>
+    <div id="actrenamebox" hidden>
+      <label class="field">New name<input id="actname" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="180"></label>
+      <p class="hint left">The file on the PC is renamed. Its extension stays as it is.</p>
+      <div class="librow"><button class="primary small" id="actnamesave" type="button">Rename</button><button class="chip" id="actnamecancel" type="button">Cancel</button></div>
+    </div>
+    <div id="actdeletebox" hidden>
+      <p class="byetext" id="actdeletetext"></p>
+      <div class="librow"><button class="primary small danger" id="actdeleteyes" type="button">Delete for good</button><button class="chip" id="actdeleteno" type="button">Keep it</button></div>
+    </div>
+    <p class="formerr" id="acterr" hidden role="alert"></p>
+  </div>
+</div>
+<div class="tvlegend" aria-hidden="true">OK plays &nbsp;·&nbsp; hold OK for favorite, rename, delete &nbsp;·&nbsp; BACK returns to the top</div>
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

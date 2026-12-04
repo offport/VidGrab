@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Big Test Video - Example Site</title>
+<meta property="og:title" content="Big Test Video">
+<meta property="og:video" content="https://cdn.example.com/media/real.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="1280">
+<meta property="og:video:height" content="720">
+<meta property="og:image" content="https://cdn.example.com/media/real.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoObject","name":"Big Test Video",
+ "contentUrl":"https://cdn.example.com/media/real.mp4","duration":"PT35S","width":1280,"height":720,
+ "thumbnailUrl":"https://cdn.example.com/media/real.jpg"}
+</script>
+<script>
+  var adTag = "https://pubads.g.doubleclick.net/gampad/ads?iu=/123/pre&env=vp&output=vast&sz=640x480";
+  var houseAdTag = "https://www.example.com/player/vast.xml?zone=preroll";
+  var playerConfig = {"sources":[{"file":"https:\/\/cdn.example.com\/media\/real.mp4","type":"mp4"}]};
+</script>
+</head>
+<body>
+<header class="site-header"><a href="/login">Log in</a></header>
+
+<!-- display ad iframe (ad domain) -->
+<div class="ad-slot"><iframe src="https://securepubads.g.doubleclick.net/gampad/ads?iu=/123/banner" width="300" height="250"></iframe></div>
+
+<!-- video ad hosted on an ad network (bundled domain list) -->
+<video src="https://s0.2mdn.net/video/ad-creative.mp4" width="640" height="360" controls></video>
+
+<!-- ad path pattern -->
+<video src="https://cdn.example.com/ads/bumper.mp4" width="640" height="360" controls></video>
+
+<!-- sponsored container -->
+<div class="sponsored"><video src="https://cdn.example.com/media/sponsor.mp4" width="640" height="360" controls></video></div>
+
+<!-- content-recommendation widget -->
+<div id="taboola-below-article"><video src="https://cdn.example.com/media/widget.mp4" width="640" height="360" controls></video></div>
+
+<!-- GIF-like looping background clip -->
+<video autoplay muted loop playsinline src="https://cdn.example.com/media/loop.mp4" width="640" height="360"></video>
+
+<!-- an actual GIF -->
+<img src="https://cdn.example.com/media/funny.gif" alt="">
+
+<!-- tiny player -->
+<video src="https://cdn.example.com/media/tiny.mp4" width="160" height="90" controls></video>
+
+<!-- embedded YouTube player -->
+<iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ?rel=0" width="560" height="315" allowfullscreen></iframe>
+
+<!-- the real player -->
+<div class="player">
+  <video controls width="1280" height="720" poster="https://cdn.example.com/media/real.jpg">
+    <source src="https://cdn.example.com/media/real.mp4" type="video/mp4">
+    <source src="https://cdn.example.com/media/real.m3u8" type="application/x-mpegURL">
+  </video>
+</div>
+</body>
+</html>
