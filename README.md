@@ -10,6 +10,8 @@ Hand it a messy list and it quietly does the boring part: unwrapping redirect li
 few download methods per link, and telling you in plain English when one genuinely can't be fetched. One blocked
 video never stops the rest.
 
+**[Download VidGrab for Windows](https://github.com/offport/VidGrab/releases/latest)** — unpack the zip and run `VidGrab.exe`. Nothing to install.
+
 ## See it
 
 **During a run** — overall progress up top and every link with a live status.
@@ -39,14 +41,27 @@ video never stops the rest.
 
 ## Install & run
 
-You need **Windows 10/11** and **Python 3.12** (only to build — the finished app needs no Python).
+### Download it
+
+You need **Windows 10/11**, 64-bit. Nothing else.
+
+1. Download the zip from the [latest release](https://github.com/offport/VidGrab/releases/latest) and unpack it anywhere.
+2. Open the `VidGrab` folder and run `VidGrab.exe`. Keep the exe and the `_internal` folder together.
+
+The app is not code-signed, so Windows may show "Windows protected your PC": choose **More info**, then **Run anyway**.
+
+On first launch it fetches the official `yt-dlp` and `ffmpeg` (verified by checksum) into a `bin` folder beside it —
+after that it only ever touches the pages and videos you ask for.
+
+### Or build it yourself
+
+You need **Python 3.12** as well (only to build — the finished app needs no Python).
 
 ```powershell
 .\build.ps1          # sets up a venv, runs the tests, and builds dist\VidGrab\VidGrab.exe
 ```
 
-Then run `dist\VidGrab\VidGrab.exe`. On first launch it fetches the official `yt-dlp` and `ffmpeg` (verified by
-checksum) into a `bin` folder beside it — after that it only ever touches the pages and videos you ask for.
+Then run `dist\VidGrab\VidGrab.exe`.
 
 > Prefer to run from source? After `build.ps1` has made the venv, use `.\.venv\Scripts\python -m vidgrab`.
 
