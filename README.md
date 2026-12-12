@@ -132,7 +132,7 @@ button in the tools row, or the button under an empty page, asks any time): type
 browse the drives, and the videos in it appear. The sheet is the one place the page shows folder names on the PC; it
 is only for a signed-in browser, like everything else.
 
-- **Sign-in first.** In the Serve window choose a user name and a password (stored only as a salted hash). Every
+- **Sign-in first.** In the Serve window choose a user name and a password (stored only as a salted hash); to change the password later, open Settings → Sign-in and type the current one and the new one twice (every phone then signs in again). Every
   page, picture and video needs a signed-in browser; a wrong password five times in a row locks that device out for a
   minute, then two, then four.
 - **Where:** *Local network* (default: any device on this Wi-Fi or LAN, nothing from the internet; if a phone cannot

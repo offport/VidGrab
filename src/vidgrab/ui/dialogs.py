@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFil
                                QLayout, QLineEdit, QListWidget, QPlainTextEdit, QProgressBar, QPushButton,
                                QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
-from ..core import faillog, quality
+from ..core import auth, faillog, quality
 from ..core.model import (LAYOUT_FLAT, LAYOUT_MOVIES, LAYOUT_SHOWS, LAYOUT_SITES, MAX_CONCURRENCY, MAX_PER_SITE,
                           Settings, site_of)
 
@@ -119,7 +119,9 @@ COOKIE_SOURCES = ["none", "chrome", "edge", "firefox", "brave", "cookies.txt"]
 
 
 SETTINGS_PAGES = (("output", "Output & library"), ("downloading", "Downloading"), ("network", "Cookies & network"),
-                  ("privacy", "Privacy"), ("advanced", "Advanced"))
+                  ("privacy", "Privacy"), ("signin", "Sign-in"), ("advanced", "Advanced"))
+_PW_GUARD = auth.LoginGuard()   # wrong current passwords in Settings → Sign-in: throttled like the Lock,
+_PW_WHO = "settings"            # and for as long as the app runs (reopening the dialog resets nothing)
 LAYOUT_NAMES = ["Folder per movie (Jellyfin)", "Flat library (Jellyfin)", "Shows: Uploader \\ Season (Jellyfin)",
                 "One folder per site"]
 LAYOUT_HINTS = {
@@ -188,7 +190,8 @@ def _stack(*widgets) -> QVBoxLayout:
 
 
 class SettingsDialog(QDialog):
-    """Every setting except the serve set-up (that has its own window behind the SERVE pill): a section list on the
+    """Every setting except the serve set-up (that has its own window behind the SERVE pill; only its password is
+    changed here, on the Sign-in page, against the current one): a section list on the
     left, one page per section on the right. Each page is short enough to need no scrolling, its hints wrap, and
     the only wide things are text fields, so nothing ever scrolls sideways; the mouse wheel never changes a value
     (theme.WheelGuard). Every field, name, tooltip and signal of the old single-page form is kept."""
@@ -356,6 +359,39 @@ class SettingsDialog(QDialog):
                                                                  "Written although VidGrab is incognito, because you asked for it; "
                                                                  "the gear menu opens it.")))
 
+        # --- Sign-in ------------------------------------------------------------------------------
+        form = self._page("SIGN-IN", "The password of the web page's sign-in, which the Lock uses too.")
+        self._new_hash = ""   # set by accept() once a new password has passed every check
+        has = bool(s.serve_user and s.serve_password_hash)
+        who = QLabel(s.serve_user if has else "No sign-in yet")
+        who.setContentsMargins(0, 8, 0, 0)
+        form.addRow("User name", _stack(who, hint("The user name is the Serve window's (the SERVE pill)." if has else
+                                                  "Set a user name and a first password in the Serve window (the "
+                                                  "SERVE pill); after that the password is changed here.")))
+        self.pw_current, self.pw_new, self.pw_repeat = QLineEdit(), QLineEdit(), QLineEdit()
+        for e, ph in ((self.pw_current, "the password in use now"),
+                      (self.pw_new, f"{auth.MIN_PASSWORD} characters or more"), (self.pw_repeat, "the new password again")):
+            e.setEchoMode(QLineEdit.EchoMode.Password)
+            e.setPlaceholderText(ph)
+            e.setMaximumWidth(320)
+            e.setEnabled(has)
+
+        def left(e: QLineEdit) -> QHBoxLayout:   # the field at its own width on the left, the rest of the row empty
+            h = QHBoxLayout()
+            h.addWidget(e, 1)
+            h.addStretch(1)
+            return h
+        form.addRow("Current password", left(self.pw_current))
+        form.addRow("New password", left(self.pw_new))
+        self.pw_error = QLabel("")
+        self.pw_error.setObjectName("formHint")
+        self.pw_error.setWordWrap(True)
+        self.pw_error.setStyleSheet(f"color: {theme.MRED};")
+        self.pw_error.setVisible(False)
+        form.addRow("Repeat it", _stack(left(self.pw_repeat), self.pw_error, hint(
+            "Leave all three empty to keep the password. Save changes it: kept in serve.bin as a salted hash only, "
+            "and every phone that is signed in has to sign in again with the new one.")))
+
         # --- Advanced -----------------------------------------------------------------------------
         form = self._page("ADVANCED", "Last resorts.")
         self.deep = QCheckBox("Deep mode (headless browser capture)")
@@ -418,8 +454,50 @@ class SettingsDialog(QDialog):
     def _cookies_changed(self, text: str) -> None:
         self.cookies_file.setEnabled(text == "cookies.txt")
 
+    def _check_password(self) -> str:
+        """Sign-in page: '' when the password stays or the change is good (then self._new_hash holds the new hash),
+        else what is wrong, in plain words."""
+        self._new_hash = ""
+        cur, new, rep = self.pw_current.text(), self.pw_new.text(), self.pw_repeat.text()
+        if not (cur or new or rep):
+            return ""
+        wait = _PW_GUARD.wait_s(_PW_WHO)
+        if wait > 0:
+            return f"Too many wrong passwords. Try again in {int(wait + 0.999)} s."
+        if not cur:
+            return "Type the current password as well."
+        if not new:
+            return "Type the new password."
+        if auth.password_problem(new):
+            return auth.password_problem(new)
+        if new != rep:
+            return "The new password and its repeat are not the same."
+        if not auth.verify_password(cur, self.s.serve_password_hash or ""):
+            imposed = _PW_GUARD.failed(_PW_WHO)
+            return (f"Too many wrong passwords. Try again in {int(imposed + 0.999)} s." if imposed
+                    else "The current password is wrong.")
+        _PW_GUARD.succeeded(_PW_WHO)
+        if new == cur:
+            return "The new password is the one in use now."
+        self._new_hash = auth.hash_password(new)
+        return ""
+
+    def accept(self) -> None:
+        """Save: a password change that does not hold keeps the dialog open on the Sign-in page, saying why."""
+        problem = self._check_password()
+        self.pw_error.setText(problem)
+        self.pw_error.setVisible(bool(problem))
+        if problem:
+            self.nav.setCurrentRow([k for k, _ in SETTINGS_PAGES].index("signin"))
+            (self.pw_current if "current" in problem else self.pw_new).setFocus()
+            return
+        for e in (self.pw_current, self.pw_new, self.pw_repeat):
+            e.clear()
+        super().accept()
+
     def result_settings(self) -> Settings:
-        """The dialog's values over the settings it opened with (the serve set-up passes through untouched)."""
+        """The dialog's values over the settings it opened with. The serve set-up passes through untouched, but for
+        the password's hash when the Sign-in page changed it."""
         h, audio = quality.parse(self.quality.currentText())
         src = self.cookies.currentText()
         return replace(
@@ -438,6 +516,7 @@ class SettingsDialog(QDialog):
             allow_short=self.allow_short.isChecked(), smallest_first=self.smallest_first.isChecked(),
             failure_log=self.failure_log.isChecked(), autostart_on_add=self.autostart.isChecked(),
             skip_existing=self.skip_existing.isChecked(), deep_mode=self.deep.isChecked(),
+            serve_password_hash=self._new_hash or self.s.serve_password_hash,
         )
 
 

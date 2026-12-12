@@ -130,7 +130,9 @@ what it can play; the point is that the interface offers no such thing.)
   a status card (NOT SERVING / STARTING / SERVING, the link as a clickable label with Copy and Open, its QR code
   drawn from `segno`'s matrix by `ui/qr.py`, who is signed in, Start/Stop, Sign out every phone), then the set-up:
   where, how, port, sign-in, auto-start. Save applies it (restarting a running server when it changed); Start saves
-  first. The Settings dialog no longer carries any of it.
+  first. The Settings dialog carries none of it but the password: its Sign-in page changes it against the current
+  one (current, new, repeat; wrong current passwords are throttled like the Lock's). On Save the new hash goes to
+  `serve.bin`, a running server takes it at once and every signed-in phone is signed out.
 - **Where** (`Settings.serve_network`, `ServeConfig.network`): `lan` binds the address the default route leaves
   from (`lan_ipv4()`, never 0.0.0.0); `local` binds 127.0.0.1. The link shows the bound address.
 - **How** (`Settings.serve_tls`): `selfsigned` (`serve/selfsigned.py`, no third-party library) mints an RSA-2048 key

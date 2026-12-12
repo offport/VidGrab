@@ -885,6 +885,7 @@ class MainWindow(QMainWindow):
         if not dlg.exec():
             return
         new = dlg.result_settings()
+        pw_changed = new.serve_password_hash != self.settings.serve_password_hash
         for f in fields(Settings):  # keep the same object: the engine Context holds this reference
             setattr(self.settings, f.name, getattr(new, f.name))
         self.quality.blockSignals(True)
@@ -893,7 +894,25 @@ class MainWindow(QMainWindow):
         self._update_folder_labels()
         self.model.refresh_all()
         self._folder_changed()
-        self.toast.show_text("Settings saved for this session (VidGrab keeps none on disk).")
+        note = self._password_changed() if pw_changed else ""
+        self.toast.show_text("Settings saved for this session (VidGrab keeps none on disk)." + note, 9000 if note else 7000)
+
+    def _password_changed(self) -> str:
+        """Settings → Sign-in replaced the password: keep it in serve.bin (as the Serve window would), hand it to a
+        running server and sign every phone out, so the old password opens nothing from now on. Returns the
+        sentence for the toast."""
+        from . import store
+        note = " The new password is in use; the Lock takes it too."
+        try:
+            store.save_serve(self.settings)
+        except OSError as e:
+            note = f" The new password is in use until VidGrab closes, but could not be saved: {e}."
+        if self.server is not None:
+            self.server.cfg.password_hash = self.settings.serve_password_hash
+            self.server.sign_out_all()
+            self._update_serve_status()
+            note += " Every phone has to sign in again."
+        return note
 
     # ------------------------------------------------------------------ casting to a TV (vidgrab/cast)
     def open_cast(self, it: Item | None = None) -> None:
@@ -1025,6 +1044,7 @@ class MainWindow(QMainWindow):
             self._update_serve()
             return
         self.server = srv
+        srv.cfg.password_hash = self.settings.serve_password_hash   # changed in Settings while it started
         self._serve_timer.start()
         self._push_catalog()
         self._update_serve()

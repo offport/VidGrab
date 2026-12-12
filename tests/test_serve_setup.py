@@ -223,6 +223,85 @@ def test_settings_pages_fit_and_wheel_changes_nothing(gui):
     dlg.close()
 
 
+def test_settings_sign_in_page_changes_the_password(gui, monkeypatch):
+    from vidgrab.core import auth
+    from vidgrab.ui import dialogs as dm
+    app, win = gui
+    monkeypatch.setattr(dm, "_PW_GUARD", auth.LoginGuard())
+
+    def fill(dlg, cur, new, rep):
+        for e, text in ((dlg.pw_current, cur), (dlg.pw_new, new), (dlg.pw_repeat, rep)):
+            e.setText(text)
+
+    # no sign-in yet: the page says so and takes nothing; Save changes nothing
+    dlg = dm.SettingsDialog(win, win.settings, "signin")
+    assert dlg.nav.currentRow() == [k for k, _ in dm.SETTINGS_PAGES].index("signin")
+    assert not dlg.pw_current.isEnabled() and not dlg.pw_new.isEnabled() and not dlg.pw_repeat.isEnabled()
+    dlg.accept()
+    assert dlg.result() and dlg.result_settings().serve_password_hash == ""
+
+    old_hash = auth.hash_password("correct horse")
+    win.settings.serve_user, win.settings.serve_password_hash = "alice", old_hash
+    dlg = dm.SettingsDialog(win, win.settings)
+    assert dlg.pw_current.isEnabled() and dlg.pw_new.echoMode() == dlg.pw_new.EchoMode.Password
+    for cur, new, rep, why in (("", "new password", "new password", "current password as well"),
+                               ("correct horse", "", "", "Type the new password"),
+                               ("correct horse", "abc", "abc", "at least"),
+                               ("correct horse", "new password", "new passw0rd", "not the same"),
+                               ("wrong horse", "new password", "new password", "current password is wrong"),
+                               ("correct horse", "correct horse", "correct horse", "in use now")):
+        fill(dlg, cur, new, rep)
+        dlg.accept()
+        assert not dlg.result() and why in dlg.pw_error.text() and not dlg.pw_error.isHidden(), why
+        assert dlg.pages.currentIndex() == [k for k, _ in dm.SETTINGS_PAGES].index("signin")
+        assert dlg.result_settings().serve_password_hash == old_hash
+    fill(dlg, "", "", "")                       # all three empty: the password stays, Save goes through
+    dlg.accept()
+    assert dlg.result() and dlg.result_settings().serve_password_hash == old_hash
+
+    # five wrong current passwords: a wait, during which even the right one is refused
+    dlg = dm.SettingsDialog(win, win.settings)
+    for _ in range(auth.MAX_FAILS):
+        fill(dlg, "wrong horse", "new password", "new password")
+        dlg.accept()
+    assert "Too many" in dlg.pw_error.text()
+    fill(dlg, "correct horse", "new password", "new password")
+    dlg.accept()
+    assert not dlg.result() and "Too many" in dlg.pw_error.text()
+    monkeypatch.setattr(dm, "_PW_GUARD", auth.LoginGuard())
+
+    # the real path: the gear menu's Settings, Save. Kept in serve.bin, the old password is dead, phones signed out
+    class FakeServer:
+        running = True
+        def __init__(self):
+            self.cfg = type("Cfg", (), {"password_hash": old_hash})()
+            self.signed_out = 0
+        def sign_out_all(self):
+            self.signed_out += 1
+        def viewers(self):
+            return 0
+    fake = FakeServer()
+    monkeypatch.setattr(win, "_update_serve_status", lambda: None)
+    win.server = fake
+
+    def fake_exec(self):
+        fill(self, "correct horse", "battery staple", "battery staple")
+        self.accept()
+        assert self.pw_current.text() == "" and self.pw_new.text() == ""   # nothing typed stays in the fields
+        return self.result()
+    monkeypatch.setattr(dm.SettingsDialog, "exec", fake_exec)
+    try:
+        win.open_settings("signin")
+    finally:
+        win.server = None
+    h = win.settings.serve_password_hash
+    assert h != old_hash and auth.verify_password("battery staple", h) and not auth.verify_password("correct horse", h)
+    assert win.settings.serve_user == "alice"
+    assert store.load_serve()["serve_password_hash"] == h and b"battery" not in store.serve_path().read_bytes()
+    assert fake.cfg.password_hash == h and fake.signed_out == 1
+    assert "sign in again" in win.toast.text()
+
+
 def test_serve_window_starts_shows_link_and_qr_and_keeps_the_setup(gui):
     import time
     from vidgrab.ui import servedialog as sdm
